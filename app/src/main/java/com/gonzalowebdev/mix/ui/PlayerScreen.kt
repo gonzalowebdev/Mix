@@ -1115,21 +1115,6 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
             )
         }
 
-        AnimatedVisibility(
-            visible = zoomed && !inPip,
-            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(topInsets).padding(top = 72.dp)
-        ) {
-            Text(
-                text = "Restablecer zoom",
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .background(Color(0x99000000), RoundedCornerShape(50))
-                    .clickable { resetZoom() }
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            )
-        }
-
         // ---- Barra superior ----
         AnimatedVisibility(
             visible = controlsVisible && !inPip,
