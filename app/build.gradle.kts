@@ -18,6 +18,8 @@ android {
         targetSdk = 34
         versionCode = runNumber
         versionName = "1.$runNumber"
+        // Decodificadores por software (FFmpeg): solo celulares ARM
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -70,6 +72,8 @@ dependencies {
 
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
+    // Decodificadores por software (HEVC 10 bits, E-AC3, etc.) para lo que el celular no decodifica
+    implementation("io.github.anilbeesetti:nextlib-media3ext:0.8.4")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

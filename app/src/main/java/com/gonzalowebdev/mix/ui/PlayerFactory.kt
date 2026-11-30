@@ -5,7 +5,9 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 
 /**
  * Crea un ExoPlayer con buffers chicos: los archivos son locales, así que no hace falta
@@ -21,7 +23,15 @@ fun newExoPlayer(context: Context, handleAudioFocus: Boolean, preview: Boolean =
             300
         )
         .build()
-    return ExoPlayer.Builder(context)
+    // Primero el hardware del celular; si no puede con el formato, decodifica por software (FFmpeg).
+    // Las vistas previas del feed usan solo hardware para no gastar batería.
+    val renderers = if (preview) {
+        DefaultRenderersFactory(context)
+    } else {
+        NextRenderersFactory(context)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+    }
+    return ExoPlayer.Builder(context, renderers)
         .setLoadControl(load)
         .setAudioAttributes(AudioAttributes.DEFAULT, handleAudioFocus)
         .setHandleAudioBecomingNoisy(!preview)
