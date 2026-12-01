@@ -14,7 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gonzalowebdev.mix.MixApp
+import com.gonzalowebdev.mix.data.FaceRow
+import com.gonzalowebdev.mix.data.FaceScanner
 import com.gonzalowebdev.mix.data.FolderInfo
+import com.gonzalowebdev.mix.data.ModelUnavailable
+import com.gonzalowebdev.mix.data.PersonEntity
+import com.gonzalowebdev.mix.data.PersonUi
 import com.gonzalowebdev.mix.data.MediaFile
 import com.gonzalowebdev.mix.data.MediaRepository
 import com.gonzalowebdev.mix.data.Memory
@@ -34,6 +39,9 @@ import com.gonzalowebdev.mix.data.UpdateResult
 import com.gonzalowebdev.mix.data.VisualStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -278,6 +286,101 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
     /** Guarda el archivo como reproducido hace un momento (para "Últimas reproducidas"). */
     fun markPlayed(uri: String) {
         prefs.recentPlayed = (listOf(uri) + prefs.recentPlayed.filter { it != uri }).take(60)
+    }
+
+    // ---------- Personas (rostros) ----------
+    private val facesDao = (app as MixApp).facesDb.dao()
+    private val faceScanner by lazy { FaceScanner(app, facesDao) }
+    private var faceJob: Job? = null
+
+    var faceScanEnabled by mutableStateOf(prefs.faceScan)
+        private set
+    var faceScanRunning by mutableStateOf(false)
+        private set
+    var faceScanDone by mutableIntStateOf(0)
+        private set
+    var faceScanTotal by mutableIntStateOf(0)
+        private set
+    var faceScanError by mutableStateOf<String?>(null)
+        private set
+    var people by mutableStateOf<List<PersonUi>>(emptyList())
+        private set
+
+    init {
+        // La lista de personas se actualiza sola mientras se analiza (como mucho una vez por segundo)
+        viewModelScope.launch {
+            combine(facesDao.faceRows(), facesDao.people()) { faces, persons -> faces to persons }
+                .conflate()
+                .collect { (faces, persons) ->
+                    people = withContext(Dispatchers.Default) { buildPeople(faces, persons) }
+                    delay(1_000)
+                }
+        }
+        // Si el análisis está activado, sigue solo con las fotos nuevas
+        viewModelScope.launch {
+            snapshotFlow { allMedia.size }.collect { n ->
+                if (n > 0 && prefs.faceScan && !faceScanRunning && !powerSaving()) startFaceScan()
+            }
+        }
+    }
+
+    private fun powerSaving(): Boolean =
+        (getApplication<Application>().getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode
+
+    private fun buildPeople(faces: List<FaceRow>, persons: List<PersonEntity>): List<PersonUi> {
+        val byPerson = faces.groupBy { it.personId }
+        return persons.mapNotNull { p ->
+            val fs = byPerson[p.id] ?: return@mapNotNull null
+            val cover = fs.maxByOrNull { (it.r - it.l) * (it.b - it.t) } ?: return@mapNotNull null
+            PersonUi(p.id, p.name, fs.map { it.imageKey }.distinct(), cover.imageKey, cover.l, cover.t, cover.r, cover.b)
+        }.sortedByDescending { it.photoKeys.size }
+    }
+
+    fun startFaceScan() {
+        if (faceScanRunning) return
+        prefs.faceScan = true
+        faceScanEnabled = true
+        faceScanError = null
+        faceJob = viewModelScope.launch {
+            faceScanRunning = true
+            try {
+                val eligible = allMedia.filter { !it.isVideo && !it.isScreenshot }
+                val scanned = withContext(Dispatchers.IO) { facesDao.scannedKeys().toHashSet() }
+                val todo = eligible.filter { it.key !in scanned }
+                val base = eligible.size - todo.size
+                faceScanTotal = eligible.size
+                faceScanDone = base
+                if (todo.isNotEmpty()) faceScanner.scan(todo) { faceScanDone = base + it }
+            } catch (e: ModelUnavailable) {
+                faceScanError = "Falta descargar el detector de rostros de Google. Conectate a internet y tocá Reanudar."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                faceScanError = "No se pudo analizar: ${e.message}"
+            } finally {
+                faceScanRunning = false
+            }
+        }
+    }
+
+    fun pauseFaceScan() {
+        prefs.faceScan = false
+        faceScanEnabled = false
+        faceJob?.cancel()
+    }
+
+    fun resetFaces() {
+        pauseFaceScan()
+        viewModelScope.launch(Dispatchers.IO) {
+            faceJob?.join()
+            facesDao.deleteAllFaces()
+            facesDao.deleteAllPeople()
+            facesDao.deleteAllScanned()
+        }
+    }
+
+    fun renamePerson(id: Long, name: String) {
+        viewModelScope.launch(Dispatchers.IO) { facesDao.rename(id, name.trim().ifBlank { null }) }
     }
 
     // ---------- Papelera ----------

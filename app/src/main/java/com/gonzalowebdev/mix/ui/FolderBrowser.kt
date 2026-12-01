@@ -39,7 +39,7 @@ import com.gonzalowebdev.mix.data.MediaFile
 import com.gonzalowebdev.mix.data.MediaThumb
 
 @Composable
-private fun Thumb(file: MediaFile, size: Int, modifier: Modifier) {
+internal fun Thumb(file: MediaFile, size: Int, modifier: Modifier) {
     val context = LocalContext.current
     val request = remember(file.key, size) {
         ImageRequest.Builder(context).data(MediaThumb(file.uri, file.isVideo)).size(size).build()

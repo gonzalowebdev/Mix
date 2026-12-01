@@ -94,6 +94,7 @@ fun MixRoot(
                         vm = vm,
                         onPlay = { nav.navigate("player") },
                         onFolders = { nav.navigate("folderScope") },
+                        onPeople = { nav.navigate("people") },
                         onTrash = { nav.navigate("trash") },
                         onSettings = { nav.navigate("settings") }
                     )
@@ -117,6 +118,24 @@ fun MixRoot(
                 }
                 composable("folders") {
                     FolderBrowserScreen(vm = vm, onOpen = { id -> nav.navigate("folder/" + Uri.encode(id)) })
+                }
+                composable("people") {
+                    PeopleScreen(
+                        vm = vm,
+                        onBack = { nav.popBackStack() },
+                        onOpen = { id -> nav.navigate("person/$id") }
+                    )
+                }
+                composable(
+                    route = "person/{id}",
+                    arguments = listOf(navArgument("id") { type = NavType.LongType })
+                ) { e ->
+                    PersonDetailScreen(
+                        vm = vm,
+                        personId = e.arguments?.getLong("id") ?: 0L,
+                        onBack = { nav.popBackStack() },
+                        onPlay = { nav.navigate("player") }
+                    )
                 }
                 composable("folderScope") {
                     FolderScopeScreen(vm = vm, onBack = { nav.popBackStack() })

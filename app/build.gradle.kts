@@ -84,4 +84,8 @@ dependencies {
     implementation("io.coil-kt:coil-gif:2.7.0")
 
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
+
+    // Rostros, todo en el teléfono: detector de Google (se descarga con Play Services, casi no pesa) + TFLite
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 }

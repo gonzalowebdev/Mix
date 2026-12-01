@@ -72,6 +72,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("ambient", false)
         set(v) = sp.edit().putBoolean("ambient", v).apply()
 
+    /** Si está activado el análisis de rostros para agrupar personas. */
+    var faceScan: Boolean
+        get() = sp.getBoolean("faceScan", false)
+        set(v) = sp.edit().putBoolean("faceScan", v).apply()
+
     /** Nombre para el saludo de Recuerdos. */
     var userName: String
         get() = sp.getString("userName", "Gonza") ?: "Gonza"

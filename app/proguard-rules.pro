@@ -3,3 +3,5 @@
 -keepclassmembers class * extends androidx.room.RoomDatabase { *; }
 -dontwarn org.slf4j.**
 -dontwarn javax.annotation.**
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

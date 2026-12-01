@@ -159,6 +159,7 @@ fun LibraryScreen(
     vm: MixViewModel,
     onPlay: () -> Unit,
     onFolders: () -> Unit,
+    onPeople: () -> Unit,
     onTrash: () -> Unit,
     onSettings: () -> Unit
 ) {
@@ -365,6 +366,13 @@ fun LibraryScreen(
                                         onClick = {
                                             topMenu = false
                                             addFilesLauncher.launch(arrayOf("image/*", "video/*"))
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Personas") },
+                                        onClick = {
+                                            topMenu = false
+                                            onPeople()
                                         }
                                     )
                                     DropdownMenuItem(
