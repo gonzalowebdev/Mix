@@ -3,7 +3,10 @@ package com.gonzalowebdev.mix.ui
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,11 +145,20 @@ private fun ScanStatus(vm: MixViewModel) {
                     "${vm.people.count { it.photoKeys.size >= 2 }} personas encontradas",
                     style = MaterialTheme.typography.titleSmall
                 )
+                if (vm.faceBusy) {
+                    Text(
+                        "Agrupando…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
                 Row(Modifier.padding(top = 4.dp)) {
-                    TextButton(onClick = { vm.startFaceScan() }) {
+                    TextButton(onClick = { vm.startFaceScan() }, enabled = !vm.faceBusy) {
                         Text(if (vm.faceScanEnabled) "Buscar fotos nuevas" else "Reanudar")
                     }
-                    TextButton(onClick = { vm.resetFaces() }) { Text("Reiniciar") }
+                    TextButton(onClick = { vm.regroupFaces() }, enabled = !vm.faceBusy) { Text("Reagrupar") }
+                    TextButton(onClick = { vm.resetFaces() }, enabled = !vm.faceBusy) { Text("Reiniciar") }
                 }
             }
         }
@@ -205,10 +217,10 @@ fun PeopleScreen(vm: MixViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                     )
                 }
             }
-            if (hidden > 0) {
+            if (hidden > 0 || vm.unmatchedFaces > 0) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        "$hidden rostros con una sola foto no se muestran.",
+                        "${vm.unmatchedFaces + hidden} rostros no se agruparon: se ven poco claros o no hay otra foto parecida con seguridad.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -221,7 +233,7 @@ fun PeopleScreen(vm: MixViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) {
 }
 
 /** Las fotos de una persona; al tocar una se reproducen todas desde ahí. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PersonDetailScreen(vm: MixViewModel, personId: Long, onBack: () -> Unit, onPlay: () -> Unit) {
     val person = vm.people.firstOrNull { it.id == personId }
@@ -230,6 +242,8 @@ fun PersonDetailScreen(vm: MixViewModel, personId: Long, onBack: () -> Unit, onP
         person?.photoKeys?.mapNotNull { byKey[it] }?.sortedByDescending { it.dateTaken } ?: emptyList()
     }
     var renaming by remember { mutableStateOf(false) }
+    var merging by remember { mutableStateOf(false) }
+    var removeKey by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
 
     Scaffold(
@@ -254,10 +268,11 @@ fun PersonDetailScreen(vm: MixViewModel, personId: Long, onBack: () -> Unit, onP
                     IconButton(onClick = onBack) { Icon(MixIcons.ArrowBack, contentDescription = "Volver") }
                 },
                 actions = {
+                    TextButton(onClick = { merging = true }) { Text("Unir") }
                     TextButton(onClick = {
                         draft = person?.name ?: ""
                         renaming = true
-                    }) { Text("Poner nombre") }
+                    }) { Text("Nombre") }
                 }
             )
         }
@@ -275,15 +290,74 @@ fun PersonDetailScreen(vm: MixViewModel, personId: Long, onBack: () -> Unit, onP
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable {
-                            vm.playQueue(files.map { it.toQueueItem() }, files.indexOfFirst { it.key == file.key })
-                            onPlay()
-                        }
+                        .combinedClickable(
+                            onClick = {
+                                vm.playQueue(files.map { it.toQueueItem() }, files.indexOfFirst { it.key == file.key })
+                                onPlay()
+                            },
+                            onLongClick = { removeKey = file.key }
+                        )
                 ) {
                     Thumb(file, 300, Modifier.fillMaxSize())
                 }
             }
         }
+    }
+
+    removeKey?.let { key ->
+        AlertDialog(
+            onDismissRequest = { removeKey = null },
+            title = { Text("¿Esta foto no es ${person?.name ?: "esta persona"}?") },
+            text = { Text("Se saca de este grupo y no vuelve a entrar.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.removeFromPerson(personId, key)
+                    removeKey = null
+                }) { Text("Quitar") }
+            },
+            dismissButton = { TextButton(onClick = { removeKey = null }) { Text("Cancelar") } }
+        )
+    }
+
+    if (merging) {
+        val others = vm.people.filter { it.id != personId }
+        AlertDialog(
+            onDismissRequest = { merging = false },
+            title = { Text("Unir con…") },
+            text = {
+                if (others.isEmpty()) {
+                    Text("No hay otras personas.")
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth()) {
+                        items(others, key = { it.id }) { o ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        vm.mergePeople(personId, o.id)
+                                        merging = false
+                                        onBack()
+                                    }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FaceAvatar(o, Modifier.size(48.dp))
+                                Column(Modifier.padding(start = 12.dp)) {
+                                    Text(o.name ?: "Sin nombre", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "${o.photoKeys.size} fotos",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { merging = false }) { Text("Cancelar") } }
+        )
     }
 
     if (renaming) {

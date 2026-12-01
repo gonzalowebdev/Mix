@@ -305,6 +305,11 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var people by mutableStateOf<List<PersonUi>>(emptyList())
         private set
+    /** Rostros que no se agruparon (poco claros o sin coincidencia segura). */
+    var unmatchedFaces by mutableIntStateOf(0)
+        private set
+    var faceBusy by mutableStateOf(false)
+        private set
 
     init {
         // La lista de personas se actualiza sola mientras se analiza (como mucho una vez por segundo)
@@ -313,6 +318,7 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
                 .conflate()
                 .collect { (faces, persons) ->
                     people = withContext(Dispatchers.Default) { buildPeople(faces, persons) }
+                    unmatchedFaces = faces.count { it.personId == 0L }
                     delay(1_000)
                 }
         }
@@ -350,7 +356,7 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
                 val base = eligible.size - todo.size
                 faceScanTotal = eligible.size
                 faceScanDone = base
-                if (todo.isNotEmpty()) faceScanner.scan(todo) { faceScanDone = base + it }
+                if (todo.isNotEmpty()) faceScanner.scan(todo) { faceScanDone = base + it } else faceScanner.regroup(false)
             } catch (e: ModelUnavailable) {
                 faceScanError = "Falta descargar el detector de rostros de Google. Conectate a internet y tocá Reanudar."
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -377,6 +383,35 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
             facesDao.deleteAllPeople()
             facesDao.deleteAllScanned()
         }
+    }
+
+    /** Vuelve a agrupar todo con las huellas ya guardadas (sin mirar las fotos otra vez). */
+    fun regroupFaces() {
+        if (faceBusy || faceScanRunning) return
+        viewModelScope.launch {
+            faceBusy = true
+            try {
+                faceScanner.regroup(true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                faceScanError = "No se pudo agrupar: ${e.message}"
+            } finally {
+                faceBusy = false
+            }
+        }
+    }
+
+    /** "Esta foto no es esta persona": la saca del grupo y no vuelve a entrar. */
+    fun removeFromPerson(personId: Long, imageKey: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            facesDao.excludeFace(imageKey, personId)
+            facesDao.deleteOrphanPeople()
+        }
+    }
+
+    fun mergePeople(from: Long, into: Long) {
+        viewModelScope.launch(Dispatchers.IO) { facesDao.mergePeople(from, into) }
     }
 
     fun renamePerson(id: Long, name: String) {
