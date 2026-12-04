@@ -184,6 +184,7 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
     val searching = vm.searchOpen
     var showAdd by remember { mutableStateOf(false) }
+    var showPerson by remember { mutableStateOf(false) }
     var topMenu by remember { mutableStateOf(false) }
     var selMenu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -263,6 +264,13 @@ fun LibraryScreen(
                                         selMenu = false
                                         vm.toggleFavorite(files)
                                         vm.clearSelection()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Agregar a persona…") },
+                                    onClick = {
+                                        selMenu = false
+                                        showPerson = true
                                     }
                                 )
                                 DropdownMenuItem(
@@ -497,6 +505,29 @@ fun LibraryScreen(
                 }
             },
             onDismiss = { confirmDelete = false }
+        )
+    }
+
+    if (showPerson) {
+        val keys = vm.selectedFiles.map { it.key }
+        PickPersonDialog(
+            title = "Agregar a persona",
+            people = vm.people,
+            exclude = emptySet(),
+            allowCreate = true,
+            onPick = { p ->
+                vm.addPhotosToPerson(p.id, keys)
+                vm.clearSelection()
+                showPerson = false
+                scope.launch { snackbar.showSnackbar("Agregado a ${p.name ?: "la persona"}") }
+            },
+            onCreate = { name ->
+                vm.createPersonWith(name, keys)
+                vm.clearSelection()
+                showPerson = false
+                scope.launch { snackbar.showSnackbar("Persona \"$name\" creada") }
+            },
+            onDismiss = { showPerson = false }
         )
     }
 

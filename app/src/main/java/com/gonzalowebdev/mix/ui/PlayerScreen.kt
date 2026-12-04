@@ -252,6 +252,7 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
     var showOptions by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var showAddList by remember { mutableStateOf(false) }
+    var showAddPerson by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var forcedLandscape by remember { mutableStateOf(false) }
@@ -1194,6 +1195,14 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                             }
                         )
                         DropdownMenuItem(
+                            text = { Text("Agregar a persona") },
+                            leadingIcon = { Icon(MixIcons.People, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                menuOpen = false
+                                showAddPerson = true
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text("Información") },
                             leadingIcon = { Icon(MixIcons.Info, contentDescription = null, modifier = Modifier.size(20.dp)) },
                             onClick = {
@@ -1367,6 +1376,26 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                     Toast.makeText(context, "Lista \"$name\" creada", Toast.LENGTH_SHORT).show()
                 },
                 onDismiss = { showAddList = false }
+            )
+        }
+
+        if (showAddPerson) {
+            PickPersonDialog(
+                title = "Agregar a persona",
+                people = vm.people,
+                exclude = emptySet(),
+                allowCreate = true,
+                onPick = { p ->
+                    vm.addPhotosToPerson(p.id, listOf(item.uri))
+                    showAddPerson = false
+                    Toast.makeText(context, "Agregado a ${p.name ?: "la persona"}", Toast.LENGTH_SHORT).show()
+                },
+                onCreate = { name ->
+                    vm.createPersonWith(name, listOf(item.uri))
+                    showAddPerson = false
+                    Toast.makeText(context, "Persona \"$name\" creada", Toast.LENGTH_SHORT).show()
+                },
+                onDismiss = { showAddPerson = false }
             )
         }
 

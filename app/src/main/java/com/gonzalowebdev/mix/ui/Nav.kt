@@ -65,7 +65,8 @@ fun MixRoot(
         listOf(
             Tab("library", "Inicio", MixIcons.Mosaic),
             Tab("playlists", "Listas", MixIcons.QueueMusic),
-            Tab("folders", "Carpetas", MixIcons.Folder)
+            Tab("folders", "Carpetas", MixIcons.Folder),
+            Tab("people", "Personas", MixIcons.People)
         )
     }
     val showNav = tabs.any { it.route == route }
@@ -94,7 +95,7 @@ fun MixRoot(
                         vm = vm,
                         onPlay = { nav.navigate("player") },
                         onFolders = { nav.navigate("folderScope") },
-                        onPeople = { nav.navigate("people") },
+                        onPeople = { goTab(nav, "people") },
                         onTrash = { nav.navigate("trash") },
                         onSettings = { nav.navigate("settings") }
                     )
@@ -122,8 +123,8 @@ fun MixRoot(
                 composable("people") {
                     PeopleScreen(
                         vm = vm,
-                        onBack = { nav.popBackStack() },
-                        onOpen = { id -> nav.navigate("person/$id") }
+                        onOpen = { id -> nav.navigate("person/$id") },
+                        onPlay = { nav.navigate("player") }
                     )
                 }
                 composable(

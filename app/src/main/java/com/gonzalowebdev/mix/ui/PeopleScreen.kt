@@ -1,6 +1,17 @@
 package com.gonzalowebdev.mix.ui
 
 import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gonzalowebdev.mix.data.MediaFile
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -174,36 +185,200 @@ private fun ScanStatus(vm: MixViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Elegir una persona (para agregarle fotos o unir otras con ella). */
 @Composable
-fun PeopleScreen(vm: MixViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) {
+fun PickPersonDialog(
+    title: String,
+    people: List<PersonUi>,
+    exclude: Set<Long>,
+    allowCreate: Boolean,
+    onPick: (PersonUi) -> Unit,
+    onCreate: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var newName by remember { mutableStateOf("") }
+    val options = remember(people, exclude) { people.filter { it.id !in exclude } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                if (allowCreate) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        singleLine = true,
+                        label = { Text("Nueva persona") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (newName.isNotBlank()) {
+                        TextButton(onClick = { onCreate(newName.trim()) }) { Text("Crear y agregar") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (options.isEmpty()) {
+                    Text("No hay otras personas.")
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        items(options, key = { it.id }) { o ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onPick(o) }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FaceAvatar(o, Modifier.size(44.dp))
+                                Column(Modifier.padding(start = 12.dp)) {
+                                    Text(o.name ?: "Sin nombre", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "${o.photoKeys.size} fotos",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun PeopleScreen(vm: MixViewModel, onOpen: (Long) -> Unit, onPlay: () -> Unit) {
+    val context = LocalContext.current
     val people = vm.people
-    val shown = remember(people) { people.filter { it.photoKeys.size >= 2 } }
-    val hidden = people.size - shown.size
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val byKey = remember(vm.allMedia) { vm.allMedia.associateBy { it.key } }
+    val selected = remember { mutableStateListOf<Long>() }
+    val selecting = selected.isNotEmpty()
+    var menu by remember { mutableStateOf(false) }
+    var showAdd by remember { mutableStateOf(false) }
+    var showMerge by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    LaunchedEffect(people) { selected.removeAll { id -> people.none { it.id == id } } }
+    BackHandler(enabled = selecting) { selected.clear() }
+
+    fun selectedFiles(): List<MediaFile> =
+        people.filter { it.id in selected }.flatMap { it.photoKeys }.distinct().mapNotNull { byKey[it] }
+
+    fun toggle(id: Long) {
+        if (id in selected) selected.remove(id) else selected.add(id)
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Personas", style = MaterialTheme.typography.headlineSmall) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(MixIcons.ArrowBack, contentDescription = "Volver") }
-                }
-            )
+            if (selecting) {
+                TopAppBar(
+                    title = { Text("${selected.size} seleccionadas", style = MaterialTheme.typography.titleLarge) },
+                    navigationIcon = {
+                        IconButton(onClick = { selected.clear() }) { Icon(MixIcons.Close, contentDescription = "Cancelar") }
+                    },
+                    actions = {
+                        IconButton(onClick = {
+                            selected.clear()
+                            selected.addAll(people.map { it.id })
+                        }) { Icon(MixIcons.SelectAll, contentDescription = "Seleccionar todo") }
+                        IconButton(onClick = {
+                            val f = selectedFiles()
+                            if (f.isNotEmpty()) {
+                                vm.playQueue(f.map { it.toQueueItem() }, 0)
+                                selected.clear()
+                                onPlay()
+                            }
+                        }) { Icon(MixIcons.PlayArrow, contentDescription = "Reproducir") }
+                        IconButton(onClick = { showAdd = true }) {
+                            Icon(MixIcons.PlaylistAdd, contentDescription = "Agregar a lista")
+                        }
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(MixIcons.MoreVert, contentDescription = "Más opciones")
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Unir con otra persona…") },
+                                    onClick = {
+                                        menu = false
+                                        showMerge = true
+                                    }
+                                )
+                                if (selected.size >= 2) {
+                                    DropdownMenuItem(
+                                        text = { Text("Unir entre sí") },
+                                        onClick = {
+                                            menu = false
+                                            val target = people.filter { it.id in selected }.maxByOrNull { it.photoKeys.size }
+                                            if (target != null) {
+                                                vm.mergeInto(selected.toList(), target.id)
+                                                selected.clear()
+                                            }
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Compartir") },
+                                    onClick = {
+                                        menu = false
+                                        val f = selectedFiles()
+                                        shareUris(context, f.map { it.uri }, f.all { !it.isVideo }, f.all { it.isVideo })
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Eliminar…") },
+                                    onClick = {
+                                        menu = false
+                                        confirmDelete = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                )
+            } else {
+                TopAppBar(title = { Text("Personas", style = MaterialTheme.typography.headlineSmall) })
+            }
         }
     ) { padding ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = LocalNavInset.current + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) { ScanStatus(vm) }
-            items(shown, key = { it.id }) { p ->
+            items(people, key = { it.id }) { p ->
+                val isSel = p.id in selected
                 Column(
-                    Modifier.clickable { onOpen(p.id) },
+                    Modifier.combinedClickable(
+                        onClick = { if (selecting) toggle(p.id) else onOpen(p.id) },
+                        onLongClick = { toggle(p.id) }
+                    ),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    FaceAvatar(p, Modifier.fillMaxWidth().aspectRatio(1f))
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                        FaceAvatar(p, Modifier.fillMaxSize())
+                        if (isSel) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                            )
+                            Icon(
+                                MixIcons.CheckCircle,
+                                contentDescription = "Seleccionada",
+                                tint = Color.White,
+                                modifier = Modifier.align(Alignment.Center).size(32.dp)
+                            )
+                        }
+                    }
                     Text(
                         p.name ?: "Sin nombre",
                         style = MaterialTheme.typography.titleSmall,
@@ -218,10 +393,10 @@ fun PeopleScreen(vm: MixViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                     )
                 }
             }
-            if (hidden > 0 || vm.unmatchedFaces > 0) {
+            if (vm.unmatchedFaces > 0) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        "${vm.unmatchedFaces + hidden} rostros no se agruparon: se ven poco claros o no hay otra foto parecida con seguridad.",
+                        "${vm.unmatchedFaces} rostros no se agruparon: se ven poco claros o no hay otra foto parecida con seguridad.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -230,6 +405,57 @@ fun PeopleScreen(vm: MixViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                 }
             }
         }
+    }
+
+    if (showAdd) {
+        AddToPlaylistDialog(
+            playlists = playlists,
+            onPick = { pl ->
+                vm.addToPlaylist(pl.playlist.id, selectedFiles().map { it.toQueueItem() })
+                selected.clear()
+                showAdd = false
+                Toast.makeText(context, "Agregado a \"${pl.playlist.name}\"", Toast.LENGTH_SHORT).show()
+            },
+            onCreate = { name ->
+                vm.createPlaylist(name, selectedFiles().map { it.toQueueItem() })
+                selected.clear()
+                showAdd = false
+                Toast.makeText(context, "Lista \"$name\" creada", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showAdd = false }
+        )
+    }
+
+    if (showMerge) {
+        PickPersonDialog(
+            title = "Unir con…",
+            people = people,
+            exclude = selected.toSet(),
+            allowCreate = false,
+            onPick = { target ->
+                vm.mergeInto(selected.toList(), target.id)
+                selected.clear()
+                showMerge = false
+            },
+            onCreate = {},
+            onDismiss = { showMerge = false }
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("¿Eliminar ${selected.size} personas?") },
+            text = { Text("Las fotos no se borran. Esos rostros dejan de agruparse como personas.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deletePeople(selected.toList())
+                    selected.clear()
+                    confirmDelete = false
+                }) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } }
+        )
     }
 }
 

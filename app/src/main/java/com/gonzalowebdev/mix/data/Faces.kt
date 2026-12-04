@@ -12,6 +12,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.Transaction
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Imagen ya analizada (así no se vuelve a procesar). */
@@ -33,6 +35,10 @@ data class FaceEntity(
     /** Qué tan buena es la cara (tamaño y nitidez); las mejores sirven de referencia al agrupar. */
     val quality: Float
 )
+
+/** Foto agregada a mano a una persona (aunque no se le haya detectado el rostro). */
+@Entity(tableName = "person_photos", primaryKeys = ["personId", "imageKey"])
+data class PersonPhotoEntity(val personId: Long, val imageKey: String)
 
 @Entity(tableName = "people")
 data class PersonEntity(
@@ -118,8 +124,29 @@ abstract class FacesDao {
     @Query("DELETE FROM people WHERE id = :id")
     abstract suspend fun deletePerson(id: Long)
 
-    @Query("DELETE FROM people WHERE id NOT IN (SELECT DISTINCT personId FROM faces)")
+    @Query(
+        "DELETE FROM people WHERE id NOT IN (SELECT DISTINCT personId FROM faces) " +
+            "AND id NOT IN (SELECT DISTINCT personId FROM person_photos)"
+    )
     abstract suspend fun deleteOrphanPeople()
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun addPhotos(links: List<PersonPhotoEntity>)
+
+    @Query("SELECT personId, imageKey FROM person_photos")
+    abstract fun photoLinks(): Flow<List<PersonPhotoEntity>>
+
+    @Query("DELETE FROM person_photos WHERE personId = :personId AND imageKey = :key")
+    abstract suspend fun removeLink(personId: Long, key: String)
+
+    @Query("UPDATE OR IGNORE person_photos SET personId = :to WHERE personId = :from")
+    abstract suspend fun moveLinks(from: Long, to: Long)
+
+    @Query("DELETE FROM person_photos WHERE personId = :personId")
+    abstract suspend fun deleteLinksOf(personId: Long)
+
+    @Query("UPDATE faces SET personId = -1 WHERE personId = :personId")
+    abstract suspend fun excludeFacesOf(personId: Long)
 
     @Query("DELETE FROM faces")
     abstract suspend fun deleteAllFaces()
@@ -148,13 +175,30 @@ abstract class FacesDao {
             if (n != null) rename(into, n)
         }
         moveFaces(from, into)
+        moveLinks(from, into)
+        deleteLinksOf(from)
         deletePerson(from)
+    }
+
+    @Transaction
+    open suspend fun mergeMany(froms: List<Long>, into: Long) {
+        for (f in froms) if (f != into) mergePeople(f, into)
+    }
+
+    /** Elimina las personas: las fotos no se borran, pero esos rostros dejan de agruparse. */
+    @Transaction
+    open suspend fun deletePeople(ids: List<Long>) {
+        for (id in ids) {
+            excludeFacesOf(id)
+            deleteLinksOf(id)
+            deletePerson(id)
+        }
     }
 }
 
 @Database(
-    entities = [ScannedEntity::class, FaceEntity::class, PersonEntity::class],
-    version = 2,
+    entities = [ScannedEntity::class, FaceEntity::class, PersonEntity::class, PersonPhotoEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class FacesDb : RoomDatabase() {
@@ -163,7 +207,18 @@ abstract class FacesDb : RoomDatabase() {
     companion object {
         fun create(context: Context): FacesDb =
             Room.databaseBuilder(context, FacesDb::class.java, "faces.db")
+                .addMigrations(MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
+
+        /** Agrega las fotos puestas a mano, sin perder el análisis ya hecho. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `person_photos` (`personId` INTEGER NOT NULL, " +
+                        "`imageKey` TEXT NOT NULL, PRIMARY KEY(`personId`, `imageKey`))"
+                )
+            }
+        }
     }
 }

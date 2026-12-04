@@ -19,6 +19,7 @@ import com.gonzalowebdev.mix.data.FaceScanner
 import com.gonzalowebdev.mix.data.FolderInfo
 import com.gonzalowebdev.mix.data.ModelUnavailable
 import com.gonzalowebdev.mix.data.PersonEntity
+import com.gonzalowebdev.mix.data.PersonPhotoEntity
 import com.gonzalowebdev.mix.data.PersonUi
 import com.gonzalowebdev.mix.data.MediaFile
 import com.gonzalowebdev.mix.data.MediaRepository
@@ -314,10 +315,12 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // La lista de personas se actualiza sola mientras se analiza (como mucho una vez por segundo)
         viewModelScope.launch {
-            combine(facesDao.faceRows(), facesDao.people()) { faces, persons -> faces to persons }
+            combine(facesDao.faceRows(), facesDao.people(), facesDao.photoLinks()) { faces, persons, links ->
+                Triple(faces, persons, links)
+            }
                 .conflate()
-                .collect { (faces, persons) ->
-                    people = withContext(Dispatchers.Default) { buildPeople(faces, persons) }
+                .collect { (faces, persons, links) ->
+                    people = withContext(Dispatchers.Default) { buildPeople(faces, persons, links) }
                     unmatchedFaces = faces.count { it.personId == 0L }
                     delay(1_000)
                 }
@@ -333,12 +336,24 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
     private fun powerSaving(): Boolean =
         (getApplication<Application>().getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode
 
-    private fun buildPeople(faces: List<FaceRow>, persons: List<PersonEntity>): List<PersonUi> {
+    private fun buildPeople(
+        faces: List<FaceRow>,
+        persons: List<PersonEntity>,
+        links: List<PersonPhotoEntity>
+    ): List<PersonUi> {
         val byPerson = faces.groupBy { it.personId }
+        val linksByPerson = links.groupBy({ it.personId }, { it.imageKey })
         return persons.mapNotNull { p ->
-            val fs = byPerson[p.id] ?: return@mapNotNull null
-            val cover = fs.maxByOrNull { (it.r - it.l) * (it.b - it.t) } ?: return@mapNotNull null
-            PersonUi(p.id, p.name, fs.map { it.imageKey }.distinct(), cover.imageKey, cover.l, cover.t, cover.r, cover.b)
+            val fs = byPerson[p.id].orEmpty()
+            val manual = linksByPerson[p.id].orEmpty()
+            val keys = (fs.map { it.imageKey } + manual).distinct()
+            if (keys.isEmpty()) return@mapNotNull null
+            val cover = fs.maxByOrNull { (it.r - it.l) * (it.b - it.t) }
+            if (cover != null) {
+                PersonUi(p.id, p.name, keys, cover.imageKey, cover.l, cover.t, cover.r, cover.b)
+            } else {
+                PersonUi(p.id, p.name, keys, keys.first(), 0f, 0f, 1f, 1f)
+            }
         }.sortedByDescending { it.photoKeys.size }
     }
 
@@ -406,12 +421,34 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
     fun removeFromPerson(personId: Long, imageKey: String) {
         viewModelScope.launch(Dispatchers.IO) {
             facesDao.excludeFace(imageKey, personId)
+            facesDao.removeLink(personId, imageKey)
             facesDao.deleteOrphanPeople()
         }
     }
 
     fun mergePeople(from: Long, into: Long) {
         viewModelScope.launch(Dispatchers.IO) { facesDao.mergePeople(from, into) }
+    }
+
+    /** Une varias personas con otra de una sola vez. */
+    fun mergeInto(froms: List<Long>, into: Long) {
+        viewModelScope.launch(Dispatchers.IO) { facesDao.mergeMany(froms, into) }
+    }
+
+    fun deletePeople(ids: List<Long>) {
+        viewModelScope.launch(Dispatchers.IO) { facesDao.deletePeople(ids) }
+    }
+
+    /** "Agregar a persona": suma estas fotos a una persona existente. */
+    fun addPhotosToPerson(personId: Long, keys: List<String>) {
+        viewModelScope.launch(Dispatchers.IO) { facesDao.addPhotos(keys.map { PersonPhotoEntity(personId, it) }) }
+    }
+
+    fun createPersonWith(name: String, keys: List<String>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = facesDao.insertPerson(PersonEntity(name = name.trim().ifBlank { null }))
+            facesDao.addPhotos(keys.map { PersonPhotoEntity(id, it) })
+        }
     }
 
     fun renamePerson(id: Long, name: String) {
