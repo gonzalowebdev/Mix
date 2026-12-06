@@ -53,6 +53,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.videoFramePercent
 import com.gonzalowebdev.mix.data.PlaylistEntity
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import com.gonzalowebdev.mix.data.SmartList
 import kotlinx.coroutines.launch
 
@@ -99,7 +102,7 @@ fun PlaylistsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Listas", style = MaterialTheme.typography.headlineSmall) },
+                title = { Text("LISTAS", style = MaterialTheme.typography.headlineSmall) },
                 actions = {
                     Box {
                         IconButton(onClick = { topMenu = true }) {
@@ -155,18 +158,20 @@ fun PlaylistsScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.padding(padding).fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inset + 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = inset + 88.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (smartLists.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { BoardHeader("Listas inteligentes") }
-                    items(smartLists, key = { "smart-${it.id}" }) { s ->
+                    item(span = { GridItemSpan(maxLineSpan) }) { BoardHeader("LISTAS INTELIGENTES") }
+                    itemsIndexed(smartLists, key = { _, it -> "smart-${it.id}" }) { idx, s ->
                         val files = vm.smartMedia(s)
                         var menu by remember { mutableStateOf(false) }
                         BoardCard(
+                            index = idx,
                             title = s.name,
-                            subtitle = "${files.size} archivos · se actualiza sola",
+                            count = files.size,
+                            unit = "ARCHIVOS · SE ACTUALIZA SOLA",
                             previews = files.take(4).map { it.key to it.isVideo },
                             smart = true,
                             onClick = {
@@ -199,12 +204,14 @@ fun PlaylistsScreen(
                     }
                 }
                 if (playlists.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { BoardHeader("Mis listas") }
-                    items(playlists, key = { it.playlist.id }) { p ->
+                    item(span = { GridItemSpan(maxLineSpan) }) { BoardHeader("MIS LISTAS") }
+                    itemsIndexed(playlists, key = { _, it -> it.playlist.id }) { idx, p ->
                         var menu by remember { mutableStateOf(false) }
                         BoardCard(
+                            index = idx + smartLists.size,
                             title = p.playlist.name,
-                            subtitle = "${p.itemCount} elementos",
+                            count = p.itemCount,
+                            unit = "ELEMENTOS",
                             previews = previews[p.playlist.id].orEmpty().map { it.uri to it.isVideo },
                             smart = false,
                             onClick = { onOpen(p.playlist.id) },
@@ -296,17 +303,29 @@ fun PlaylistsScreen(
 private fun BoardHeader(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.labelMedium,
         color = MixColors.Yellow,
-        modifier = Modifier.padding(top = 8.dp)
+        modifier = Modifier.padding(top = 8.dp, start = 2.dp)
     )
 }
 
-/** Tarjeta de lista estilo tablero: portada en collage con hasta 4 miniaturas. */
+private class BoardStyle(val bg: Color, val fg: Color, val line: Color, val number: Color)
+
+private fun boardStyle(i: Int): BoardStyle = when (i % 5) {
+    0 -> BoardStyle(MixColors.Blue, MixColors.Cream, MixColors.Cream.copy(alpha = 0.5f), MixColors.Cream)
+    1 -> BoardStyle(MixColors.Red, MixColors.Ink, Color(0x80000000), MixColors.Ink)
+    2 -> BoardStyle(MixColors.Cream, MixColors.Blue, MixColors.Blue.copy(alpha = 0.6f), MixColors.Blue)
+    3 -> BoardStyle(MixColors.Orange, MixColors.Ink, Color(0x80000000), MixColors.Ink)
+    else -> BoardStyle(MixColors.Yellow, MixColors.Ink, Color(0x80000000), MixColors.Ink)
+}
+
+/** Tarjeta de lista: nombre, cantidad en grande y una portada chica con las primeras miniaturas. */
 @Composable
 private fun BoardCard(
+    index: Int,
     title: String,
-    subtitle: String,
+    count: Int,
+    unit: String,
     previews: List<Pair<String, Boolean>>,
     smart: Boolean,
     onClick: () -> Unit,
@@ -314,105 +333,69 @@ private fun BoardCard(
     onMenu: (Boolean) -> Unit,
     menuContent: @Composable () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Collage(previews)
-            if (smart) {
-                Icon(
-                    MixIcons.AutoAwesome,
-                    contentDescription = "Lista inteligente",
-                    tint = MixColors.Yellow,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                        .background(Color(0x99000000), CircleShape)
-                        .padding(6.dp)
-                        .size(16.dp)
+    val st = boardStyle(index)
+    BentoCard(
+        color = st.bg,
+        lineColor = st.line,
+        modifier = Modifier.fillMaxWidth().height(176.dp).clickable(onClick = onClick)
+    ) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = title.uppercase(),
+                    fontFamily = MixFonts.Card,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = st.fg,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 30.dp)
                 )
             }
-            Box(Modifier.align(Alignment.TopEnd)) {
-                IconButton(
-                    onClick = { onMenu(true) },
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .size(36.dp)
-                        .background(Color(0x66000000), CircleShape)
-                ) {
-                    Icon(MixIcons.MoreVert, contentDescription = "Opciones de $title", tint = Color.White, modifier = Modifier.size(20.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (smart) {
+                            Icon(
+                                MixIcons.AutoAwesome,
+                                contentDescription = "Lista inteligente",
+                                tint = st.fg,
+                                modifier = Modifier.padding(end = 4.dp).size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = unit,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                            color = st.fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = count.toString(),
+                        fontFamily = MixFonts.Display,
+                        fontSize = 44.sp,
+                        letterSpacing = (-2).sp,
+                        color = st.number,
+                        maxLines = 1
+                    )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) { menuContent() }
+                if (previews.isNotEmpty()) {
+                    ThumbUri(
+                        previews[0].first, previews[0].second, 200,
+                        Modifier.size(52.dp).clip(RoundedCornerShape(14.dp))
+                    )
+                }
             }
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp)
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun Collage(previews: List<Pair<String, Boolean>>) {
-    if (previews.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                MixIcons.QueueMusic,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(34.dp)
-            )
-        }
-        return
-    }
-    if (previews.size == 1) {
-        CollageCell(previews[0], Modifier.fillMaxSize())
-        return
-    }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            CollageCell(previews.getOrNull(0), Modifier.weight(1f).fillMaxHeight())
-            CollageCell(previews.getOrNull(1), Modifier.weight(1f).fillMaxHeight())
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            CollageCell(previews.getOrNull(2), Modifier.weight(1f).fillMaxHeight())
-            CollageCell(previews.getOrNull(3), Modifier.weight(1f).fillMaxHeight())
+        Box(Modifier.align(Alignment.TopEnd)) {
+            IconButton(
+                onClick = { onMenu(true) },
+                modifier = Modifier.padding(8.dp).size(32.dp)
+            ) {
+                Icon(MixIcons.MoreVert, contentDescription = "Opciones de $title", tint = st.fg, modifier = Modifier.size(20.dp))
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) { menuContent() }
         }
     }
-}
-
-@Composable
-private fun CollageCell(item: Pair<String, Boolean>?, modifier: Modifier) {
-    if (item == null) {
-        Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh))
-        return
-    }
-    val context = LocalContext.current
-    val request = remember(item.first) {
-        ImageRequest.Builder(context)
-            .data(android.net.Uri.parse(item.first))
-            .size(240)
-            .apply { if (item.second) videoFramePercent(0.1) }
-            .build()
-    }
-    AsyncImage(
-        model = request,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-    )
 }

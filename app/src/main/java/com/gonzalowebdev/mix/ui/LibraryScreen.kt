@@ -447,12 +447,6 @@ fun LibraryScreen(
                 )
             } else {
                 FilterBar(vm, onFolders)
-                Text(
-                    text = "${"%,d".format(Locale("es", "AR"), vm.visible.size)} ARCHIVOS",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
-                )
                 Box(Modifier.fillMaxSize()) {
                     when {
                         searching && vm.query.isBlank() -> SearchSuggestions(vm)
@@ -799,6 +793,11 @@ private fun MediaGrid(vm: MixViewModel, onPlay: () -> Unit) {
     val memories = vm.memories
     val showMemories = memories.isNotEmpty() && vm.query.isBlank() && vm.typeFilter == TypeFilter.ALL &&
         vm.folderFilter == null && !vm.favoritesOnly
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val playlistPreviews by vm.playlistPreviews.collectAsStateWithLifecycle()
+    val promoSlots = remember(showMemories, selecting, memories, playlists, playlistPreviews, vm.smartLists, vm.visible) {
+        buildPromoSlots(vm, memories, playlists, playlistPreviews, vm.visible.size, showMemories && !selecting, onPlay)
+    }
     val staggeredState = rememberLazyStaggeredGridState()
     val gridState = rememberLazyGridState()
 
@@ -911,25 +910,30 @@ private fun MediaGrid(vm: MixViewModel, onPlay: () -> Unit) {
                         MemoryPills(vm, memories, onPlay)
                     }
                 }
-                items(vm.visible, key = { it.key }, contentType = { it.isVideo }) { file ->
-                    MediaCell(
-                        file = file,
-                        aspect = aspectFor(file, true),
-                        selected = file.key in selectedKeys,
-                        selecting = selecting,
-                        favorite = file.key in favorites,
-                        previewPlayer = if (file.key == previewKey) preview else null,
-                        previewReady = previewReady,
-                        onClick = {
-                            if (selecting) {
-                                vm.toggleSelect(file)
-                            } else {
-                                vm.playFromLibrary(file)
-                                onPlay()
+                feedItems(
+                    visible = vm.visible,
+                    promos = promoSlots,
+                    itemContent = { file ->
+                        MediaCell(
+                            file = file,
+                            aspect = aspectFor(file, true),
+                            selected = file.key in selectedKeys,
+                            selecting = selecting,
+                            favorite = file.key in favorites,
+                            previewPlayer = if (file.key == previewKey) preview else null,
+                            previewReady = previewReady,
+                            onClick = {
+                                if (selecting) {
+                                    vm.toggleSelect(file)
+                                } else {
+                                    vm.playFromLibrary(file)
+                                    onPlay()
+                                }
                             }
-                        }
-                    )
-                }
+                        )
+                    },
+                    promoContent = { PromoCard(it) }
+                )
             }
         } else {
             LazyVerticalGrid(
@@ -945,25 +949,30 @@ private fun MediaGrid(vm: MixViewModel, onPlay: () -> Unit) {
                         MemoryPills(vm, memories, onPlay)
                     }
                 }
-                items(vm.visible, key = { it.key }, contentType = { it.isVideo }) { file ->
-                    MediaCell(
-                        file = file,
-                        aspect = 1f,
-                        selected = file.key in selectedKeys,
-                        selecting = selecting,
-                        favorite = file.key in favorites,
-                        previewPlayer = if (file.key == previewKey) preview else null,
-                        previewReady = previewReady,
-                        onClick = {
-                            if (selecting) {
-                                vm.toggleSelect(file)
-                            } else {
-                                vm.playFromLibrary(file)
-                                onPlay()
+                feedItems(
+                    visible = vm.visible,
+                    promos = promoSlots,
+                    itemContent = { file ->
+                        MediaCell(
+                            file = file,
+                            aspect = 1f,
+                            selected = file.key in selectedKeys,
+                            selecting = selecting,
+                            favorite = file.key in favorites,
+                            previewPlayer = if (file.key == previewKey) preview else null,
+                            previewReady = previewReady,
+                            onClick = {
+                                if (selecting) {
+                                    vm.toggleSelect(file)
+                                } else {
+                                    vm.playFromLibrary(file)
+                                    onPlay()
+                                }
                             }
-                        }
-                    )
-                }
+                        )
+                    },
+                    promoContent = { PromoCard(it) }
+                )
             }
         }
     }

@@ -43,6 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -711,6 +712,17 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
                 PlaylistEntity(name = name.trim().ifEmpty { "Lista" }, createdAt = System.currentTimeMillis())
             )
             if (items.isNotEmpty()) dao.addItems(id, items)
+        }
+    }
+
+    /** Reproduce una lista desde el principio; [onReady] se llama cuando ya está en la cola. */
+    fun playPlaylist(id: Long, onReady: () -> Unit) {
+        viewModelScope.launch {
+            val items = dao.items(id).first()
+            if (items.isNotEmpty()) {
+                playQueue(items.map { it.toQueueItem() }, 0)
+                onReady()
+            }
         }
     }
 

@@ -137,9 +137,10 @@ fun MemoryPill(memory: Memory, onClick: () -> Unit) {
 /** Tarjeta de bienvenida: saludo, cifras de la biblioteca y las franjas retro. */
 @Composable
 fun GreetingCard(vm: MixViewModel) {
-    val total = vm.allMedia.size
-    val videos = remember(vm.allMedia) { vm.allMedia.count { it.isVideo } }
-    val favs = vm.favorites.size
+    // Las cifras son las del feed (lo que ves), no las de todo el teléfono
+    val total = vm.visible.size
+    val videos = remember(vm.visible) { vm.visible.count { it.isVideo } }
+    val favs = remember(vm.visible, vm.favorites) { vm.visible.count { it.key in vm.favorites } }
     val (salute, name) = greetingParts(vm.prefs.userName)
     val fmt = { n: Int -> "%,d".format(Locale("es", "AR"), n) }
     val line = MixColors.Cream.copy(alpha = 0.7f)
@@ -149,17 +150,17 @@ fun GreetingCard(vm: MixViewModel) {
             .clip(RoundedCornerShape(26.dp))
             .background(MixColors.Blue)
     ) {
-        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 13.dp)) {
             Column {
                 Text(
                     salute.uppercase(),
-                    fontFamily = MixFonts.Display, fontSize = 22.sp, lineHeight = 22.sp, letterSpacing = (-0.6).sp,
+                    fontFamily = MixFonts.Display, fontSize = 20.sp, lineHeight = 20.sp, letterSpacing = (-0.6).sp,
                     color = MixColors.Cream
                 )
                 if (name.isNotBlank()) {
                     Text(
                         name.uppercase(),
-                        fontFamily = MixFonts.Display, fontSize = 22.sp, lineHeight = 22.sp, letterSpacing = (-0.6).sp,
+                        fontFamily = MixFonts.Display, fontSize = 20.sp, lineHeight = 20.sp, letterSpacing = (-0.6).sp,
                         color = MixColors.Yellow
                     )
                 }
@@ -173,23 +174,23 @@ fun GreetingCard(vm: MixViewModel) {
         }
         Row(
             Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 11.dp)
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
                 .border(1.5.dp, line, RoundedCornerShape(12.dp))
         ) {
-            Column(Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 7.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 5.dp)) {
                 Text("ARCHIVOS", style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), color = MixColors.Cream)
-                Text(fmt(total), fontFamily = MixFonts.Strong, fontSize = 16.sp, color = MixColors.Cream)
+                Text(fmt(total), fontFamily = MixFonts.Strong, fontSize = 15.sp, color = MixColors.Cream)
             }
             Box(Modifier.width(1.5.dp).fillMaxHeight().background(line))
-            Column(Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 7.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 5.dp)) {
                 Text("VIDEOS", style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), color = MixColors.Cream)
-                Text(fmt(videos), fontFamily = MixFonts.Strong, fontSize = 16.sp, color = MixColors.Cream)
+                Text(fmt(videos), fontFamily = MixFonts.Strong, fontSize = 15.sp, color = MixColors.Cream)
             }
             Box(Modifier.width(1.5.dp).fillMaxHeight().background(line))
             Row(
-                Modifier.width(72.dp).fillMaxHeight().padding(horizontal = 9.dp, vertical = 7.dp),
+                Modifier.width(72.dp).fillMaxHeight().padding(horizontal = 9.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val t = total.coerceAtLeast(1).toFloat()
@@ -216,7 +217,7 @@ fun GreetingCard(vm: MixViewModel) {
                 }
             }
         }
-        RetroStripes()
+        RetroStripes(bandHeight = 5.dp)
     }
 }
 

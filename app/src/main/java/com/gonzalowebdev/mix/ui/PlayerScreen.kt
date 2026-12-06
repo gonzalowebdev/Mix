@@ -1440,12 +1440,13 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                     listOf("Filtros", "Vista", "Reproducción", "Estilos").forEachIndexed { i, label ->
                         val sel = optionsTab == i
                         Text(
-                            text = label,
+                            text = label.uppercase(),
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (sel) MixColors.Yellow else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (sel) MixColors.Ink else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (sel) MixColors.Yellow.copy(alpha = 0.16f) else Color.Transparent)
+                                .background(if (sel) MixColors.Cream else Color.Transparent)
+                                .border(if (sel) 0.dp else 1.5.dp, Color(0xFF3A3A3A), RoundedCornerShape(50))
                                 .clickable { optionsTab = i }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         )
@@ -2070,8 +2071,9 @@ private fun StyleRow(style: VisualStyle, onApply: () -> Unit, onDelete: (() -> U
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0x14FFFFFF))
+            .clip(RoundedCornerShape(22.dp))
+            .background(MixColors.Graphite)
+            .border(1.dp, Color(0xFF2B2B2B), RoundedCornerShape(22.dp))
             .clickable(onClick = onApply)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
