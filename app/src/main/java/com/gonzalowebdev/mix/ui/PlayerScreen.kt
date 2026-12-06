@@ -1299,7 +1299,7 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                         Icon(
                             imageVector = if (isFavorite) MixIcons.FavoriteFilled else MixIcons.Favorite,
                             contentDescription = if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
-                            tint = if (isFavorite) MixColors.Pink else Color.White,
+                            tint = if (isFavorite) MixColors.Yellow else Color.White,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -1308,7 +1308,7 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                             togglePlay()
                             touchStamp++
                         },
-                        modifier = Modifier.size(60.dp).background(MixColors.Pink, CircleShape)
+                        modifier = Modifier.size(60.dp).background(MixColors.Yellow, CircleShape)
                     ) {
                         Icon(
                             imageVector = when {
@@ -1442,10 +1442,10 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (sel) MixColors.Pink else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (sel) MixColors.Yellow else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (sel) MixColors.Pink.copy(alpha = 0.16f) else Color.Transparent)
+                                .background(if (sel) MixColors.Yellow.copy(alpha = 0.16f) else Color.Transparent)
                                 .clickable { optionsTab = i }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         )
@@ -1717,7 +1717,7 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                     Text(
                         text = introMemory?.subtitle ?: "",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MixColors.PinkSoft,
+                        color = MixColors.Cream,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -1756,7 +1756,7 @@ fun PlayerScreen(vm: MixViewModel, onClose: () -> Unit) {
                     ).forEach {
                         Text("•  $it", style = MaterialTheme.typography.bodyLarge, color = MixColors.Bone)
                     }
-                    Text("Tocá para continuar", style = MaterialTheme.typography.labelLarge, color = MixColors.PinkSoft)
+                    Text("Tocá para continuar", style = MaterialTheme.typography.labelLarge, color = MixColors.Cream)
                 }
             }
         }
@@ -1791,7 +1791,7 @@ private fun FilterCard(type: ColorFilterType, selected: Boolean, request: ImageR
             Modifier
                 .size(78.dp)
                 .clip(shape)
-                .border(if (selected) 2.dp else 0.5.dp, if (selected) MixColors.Pink else Color(0x33FFFFFF), shape)
+                .border(if (selected) 2.dp else 0.5.dp, if (selected) MixColors.Yellow else Color(0x33FFFFFF), shape)
         ) {
             AsyncImage(
                 model = request,
@@ -1805,7 +1805,7 @@ private fun FilterCard(type: ColorFilterType, selected: Boolean, request: ImageR
         Text(
             text = type.label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MixColors.Pink else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MixColors.Yellow else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp)

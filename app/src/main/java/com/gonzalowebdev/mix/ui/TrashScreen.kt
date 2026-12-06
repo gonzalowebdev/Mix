@@ -194,11 +194,11 @@ private fun TrashCell(file: MediaFile, checked: Boolean, onToggle: () -> Unit) {
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        if (checked) Box(Modifier.fillMaxSize().background(MixColors.Pink.copy(alpha = 0.30f)))
+        if (checked) Box(Modifier.fillMaxSize().background(MixColors.Yellow.copy(alpha = 0.30f)))
         Icon(
             imageVector = if (checked) MixIcons.CheckCircle else MixIcons.RadioButtonUnchecked,
             contentDescription = if (checked) "Seleccionado" else "No seleccionado",
-            tint = if (checked) MixColors.Pink else Color.White,
+            tint = if (checked) MixColors.Yellow else Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
         )
         if (daysLeft >= 0) {

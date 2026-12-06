@@ -1,6 +1,9 @@
 package com.gonzalowebdev.mix.ui
 
 import android.graphics.Bitmap
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
@@ -110,67 +113,97 @@ private fun FaceAvatar(p: PersonUi, modifier: Modifier) {
         modifier = modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.5.dp, Color(0xFF333333), CircleShape)
     )
 }
 
 @Composable
 private fun ScanStatus(vm: MixViewModel) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(16.dp)
-    ) {
-        when {
-            vm.faceScanRunning -> {
-                val total = vm.faceScanTotal.coerceAtLeast(1)
-                Text(
-                    "Analizando ${vm.faceScanDone} de ${vm.faceScanTotal} fotos",
-                    style = MaterialTheme.typography.titleSmall
-                )
-                LinearProgressIndicator(
-                    progress = { vm.faceScanDone.toFloat() / total },
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)
-                )
+    val running = vm.faceScanRunning
+    val hasData = vm.people.isNotEmpty()
+    Column(Modifier.fillMaxWidth()) {
+        if (!running && !hasData && !vm.faceScanEnabled) {
+            BentoCard(MixColors.Blue, Modifier.fillMaxWidth(), lineColor = MixColors.Cream.copy(alpha = 0.5f)) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("AGRUPAR POR PERSONAS", style = MaterialTheme.typography.titleSmall, color = MixColors.Cream)
+                    Text(
+                        "Mix busca rostros en tus fotos y junta las de la misma persona. " +
+                            "Todo se procesa en tu teléfono, nada sale de él. La primera vez puede tardar bastante " +
+                            "con muchas fotos y usa batería; conviene dejarlo cargando.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MixColors.Cream.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
+                    )
+                    Button(onClick = { vm.startFaceScan() }) { Text("EMPEZAR ANÁLISIS") }
+                }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BentoCard(MixColors.Red, Modifier.weight(1f).height(128.dp)) {
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Text("PERSONAS", style = MaterialTheme.typography.labelSmall, color = MixColors.Ink)
+                        Text(
+                            vm.people.size.toString(),
+                            fontFamily = MixFonts.Display, fontSize = 60.sp, letterSpacing = (-3).sp,
+                            color = MixColors.Ink, maxLines = 1
+                        )
+                    }
+                }
+                BentoCard(MixColors.Blue, Modifier.weight(1.25f).height(128.dp), lineColor = MixColors.Cream.copy(alpha = 0.5f)) {
+                    val total = vm.faceScanTotal.coerceAtLeast(1)
+                    val frac = if (running) vm.faceScanDone.toFloat() / total else if (vm.faceScanEnabled) 1f else 0f
+                    val label = when {
+                        vm.faceBusy -> "AGRUPANDO"
+                        running -> "ANALIZANDO"
+                        vm.faceScanEnabled -> "AL DÍA"
+                        else -> "EN PAUSA"
+                    }
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MixColors.Cream)
+                        Column {
+                            Text(
+                                "${(frac * 100).toInt()}%",
+                                fontFamily = MixFonts.Display, fontSize = 28.sp, letterSpacing = (-1).sp,
+                                color = MixColors.Cream
+                            )
+                            Box(
+                                Modifier
+                                    .padding(top = 6.dp, bottom = 5.dp)
+                                    .fillMaxWidth()
+                                    .height(9.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(MixColors.Cream.copy(alpha = 0.2f))
+                            ) {
+                                Row(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).fillMaxHeight()) {
+                                    Box(Modifier.weight(1f).fillMaxHeight().background(MixColors.Red))
+                                    Box(Modifier.weight(1f).fillMaxHeight().background(MixColors.Orange))
+                                    Box(Modifier.weight(1f).fillMaxHeight().background(MixColors.Yellow))
+                                }
+                            }
+                            Text(
+                                if (running) "${vm.faceScanDone} / ${vm.faceScanTotal} FOTOS" else "${vm.faceScanTotal} FOTOS",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                                color = MixColors.Cream
+                            )
+                        }
+                    }
+                }
+            }
+            if (running) {
                 Text(
                     "Se hace dentro del teléfono y sigue desde donde quedó si cerrás la app.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(onClick = { vm.pauseFaceScan() }) { Text("Pausar") }
-            }
-            !vm.faceScanEnabled && vm.people.isEmpty() -> {
-                Text("Agrupar por personas", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Mix busca rostros en tus fotos y junta las de la misma persona. " +
-                        "Todo se procesa en tu teléfono, nada sale de él. La primera vez puede tardar bastante " +
-                        "con muchas fotos y usa batería; conviene dejarlo cargando.",
-                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+                    modifier = Modifier.padding(top = 10.dp, start = 4.dp)
                 )
-                Button(onClick = { vm.startFaceScan() }) { Text("Empezar análisis") }
-            }
-            else -> {
-                Text(
-                    "${vm.people.count { it.photoKeys.size >= 2 }} personas encontradas",
-                    style = MaterialTheme.typography.titleSmall
-                )
-                if (vm.faceBusy) {
-                    Text(
-                        "Agrupando…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
-                Row(Modifier.padding(top = 4.dp)) {
+                TextButton(onClick = { vm.pauseFaceScan() }) { Text("PAUSAR") }
+            } else {
+                Row(Modifier.padding(top = 6.dp)) {
                     TextButton(onClick = { vm.startFaceScan() }, enabled = !vm.faceBusy) {
-                        Text(if (vm.faceScanEnabled) "Buscar fotos nuevas" else "Reanudar")
+                        Text(if (vm.faceScanEnabled) "BUSCAR NUEVAS" else "REANUDAR")
                     }
-                    TextButton(onClick = { vm.regroupFaces() }, enabled = !vm.faceBusy) { Text("Reagrupar") }
-                    TextButton(onClick = { vm.resetFaces() }, enabled = !vm.faceBusy) { Text("Reiniciar") }
+                    TextButton(onClick = { vm.regroupFaces() }, enabled = !vm.faceBusy) { Text("REAGRUPAR") }
+                    TextButton(onClick = { vm.resetFaces() }, enabled = !vm.faceBusy) { Text("REINICIAR") }
                 }
             }
         }
@@ -276,7 +309,9 @@ fun PeopleScreen(vm: MixViewModel, onOpen: (Long) -> Unit, onPlay: () -> Unit) {
         topBar = {
             if (selecting) {
                 TopAppBar(
-                    title = { Text("${selected.size} seleccionadas", style = MaterialTheme.typography.titleLarge) },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(26.dp)),
+                    colors = selectionBarColors(),
+                    title = { Text("${selected.size} SELECC.", style = MaterialTheme.typography.titleSmall, maxLines = 1) },
                     navigationIcon = {
                         IconButton(onClick = { selected.clear() }) { Icon(MixIcons.Close, contentDescription = "Cancelar") }
                     },
@@ -369,26 +404,32 @@ fun PeopleScreen(vm: MixViewModel, onOpen: (Long) -> Unit, onPlay: () -> Unit) {
                                 Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                                    .background(MixColors.Red.copy(alpha = 0.45f))
+                                    .border(2.5.dp, MixColors.Yellow, CircleShape)
                             )
-                            Icon(
-                                MixIcons.CheckCircle,
-                                contentDescription = "Seleccionada",
-                                tint = Color.White,
-                                modifier = Modifier.align(Alignment.Center).size(32.dp)
-                            )
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(6.dp)
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(MixColors.Yellow),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(MixIcons.Check, contentDescription = "Seleccionada", tint = MixColors.Ink, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                     Text(
-                        p.name ?: "Sin nombre",
-                        style = MaterialTheme.typography.titleSmall,
+                        (p.name ?: "Sin nombre").uppercase(),
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 11.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     Text(
-                        "${p.photoKeys.size} fotos",
-                        style = MaterialTheme.typography.labelSmall,
+                        "${p.photoKeys.size} FOTOS",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, letterSpacing = 1.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

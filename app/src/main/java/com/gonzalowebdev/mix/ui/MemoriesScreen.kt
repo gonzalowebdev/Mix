@@ -1,5 +1,12 @@
 package com.gonzalowebdev.mix.ui
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import java.util.Locale
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -46,15 +53,20 @@ import com.gonzalowebdev.mix.data.Memory
 import com.gonzalowebdev.mix.data.MemoryKind
 import java.time.LocalTime
 
-/** Saludo según la hora del día. */
-fun greeting(name: String): String {
+/** Saludo según la hora del día, separado en saludo y nombre. */
+fun greetingParts(name: String): Pair<String, String> {
     val hour = LocalTime.now().hour
     val salute = when (hour) {
         in 5..11 -> "Buen día"
         in 12..19 -> "Buenas tardes"
         else -> "Buenas noches"
     }
-    return if (name.isBlank()) salute else "$salute, $name"
+    return if (name.isBlank()) salute to "" else "$salute," to name
+}
+
+fun greeting(name: String): String {
+    val (a, b) = greetingParts(name)
+    return if (b.isBlank()) a else "$a $b"
 }
 
 private fun iconFor(m: Memory): ImageVector = when (m.kind) {
@@ -71,13 +83,26 @@ private fun iconFor(m: Memory): ImageVector = when (m.kind) {
     MemoryKind.RECENT_ADDED -> MixIcons.AddPhoto
 }
 
-/** Pastilla de un recuerdo. La primera (el mix del día) es redonda y solo lleva el logo. */
+private class PillStyle(val bg: Color, val fg: Color, val outline: Boolean)
+
+private fun styleFor(m: Memory): PillStyle = when (m.kind) {
+    MemoryKind.DAILY -> PillStyle(MixColors.Cream, MixColors.Blue, false)
+    MemoryKind.THEME -> when (m.id) {
+        "mix1" -> PillStyle(MixColors.Red, MixColors.Ink, false)
+        "mix2" -> PillStyle(MixColors.Orange, MixColors.Ink, false)
+        else -> PillStyle(MixColors.Yellow, MixColors.Ink, false)
+    }
+    MemoryKind.OLD_IMAGES, MemoryKind.OLD_VIDEOS -> PillStyle(MixColors.Blue, MixColors.Cream, false)
+    else -> PillStyle(Color.Transparent, MixColors.Cream, true)
+}
+
+/** Pastilla de un recuerdo. La primera (el mix del día) es redonda y solo lleva la M de Mix. */
 @Composable
 fun MemoryPill(memory: Memory, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(120), label = "pill")
-    val pink = MixColors.Pink
+    val st = styleFor(memory)
     val round = memory.kind == MemoryKind.DAILY
     val shape = if (round) CircleShape else RoundedCornerShape(50)
     Row(
@@ -87,28 +112,111 @@ fun MemoryPill(memory: Memory, onClick: () -> Unit) {
                 scaleY = scale
             }
             .clip(shape)
-            .background(if (round) pink.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant)
-            .border(if (round) 1.5.dp else 0.5.dp, if (round) pink else MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(st.bg)
+            .then(if (st.outline) Modifier.border(1.5.dp, st.fg, shape) else Modifier)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .then(if (round) Modifier.size(46.dp) else Modifier.height(46.dp).padding(horizontal = 16.dp)),
+            .then(if (round) Modifier.size(44.dp) else Modifier.height(44.dp).padding(horizontal = 15.dp)),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = iconFor(memory),
-            contentDescription = if (round) memory.title else null,
-            tint = pink,
-            modifier = Modifier.size(if (round) 26.dp else 20.dp)
-        )
-        if (!round) {
+        if (round) {
+            Text("M", fontFamily = MixFonts.Display, fontSize = 19.sp, color = st.fg)
+        } else {
+            Icon(imageVector = iconFor(memory), contentDescription = null, tint = st.fg, modifier = Modifier.size(18.dp))
             Text(
-                text = memory.title,
+                text = memory.title.uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = MixColors.Bone,
+                color = st.fg,
                 maxLines = 1,
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
+    }
+}
+
+/** Tarjeta de bienvenida: saludo, cifras de la biblioteca y las franjas retro. */
+@Composable
+fun GreetingCard(vm: MixViewModel) {
+    val total = vm.allMedia.size
+    val videos = remember(vm.allMedia) { vm.allMedia.count { it.isVideo } }
+    val favs = vm.favorites.size
+    val (salute, name) = greetingParts(vm.prefs.userName)
+    val fmt = { n: Int -> "%,d".format(Locale("es", "AR"), n) }
+    val line = MixColors.Cream.copy(alpha = 0.7f)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(MixColors.Blue)
+    ) {
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Column {
+                Text(
+                    salute.uppercase(),
+                    fontFamily = MixFonts.Display, fontSize = 22.sp, lineHeight = 22.sp, letterSpacing = (-0.6).sp,
+                    color = MixColors.Cream
+                )
+                if (name.isNotBlank()) {
+                    Text(
+                        name.uppercase(),
+                        fontFamily = MixFonts.Display, fontSize = 22.sp, lineHeight = 22.sp, letterSpacing = (-0.6).sp,
+                        color = MixColors.Yellow
+                    )
+                }
+            }
+            Icon(
+                MixIcons.ArrowUpRight,
+                contentDescription = null,
+                tint = MixColors.Cream,
+                modifier = Modifier.align(Alignment.TopEnd).size(34.dp)
+            )
+        }
+        Row(
+            Modifier
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .border(1.5.dp, line, RoundedCornerShape(12.dp))
+        ) {
+            Column(Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 7.dp)) {
+                Text("ARCHIVOS", style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), color = MixColors.Cream)
+                Text(fmt(total), fontFamily = MixFonts.Strong, fontSize = 16.sp, color = MixColors.Cream)
+            }
+            Box(Modifier.width(1.5.dp).fillMaxHeight().background(line))
+            Column(Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 7.dp)) {
+                Text("VIDEOS", style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), color = MixColors.Cream)
+                Text(fmt(videos), fontFamily = MixFonts.Strong, fontSize = 16.sp, color = MixColors.Cream)
+            }
+            Box(Modifier.width(1.5.dp).fillMaxHeight().background(line))
+            Row(
+                Modifier.width(72.dp).fillMaxHeight().padding(horizontal = 9.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val t = total.coerceAtLeast(1).toFloat()
+                listOf(
+                    (total - videos) / t to MixColors.Red,
+                    videos / t to MixColors.Orange,
+                    (favs / t).coerceAtMost(1f) to MixColors.Yellow
+                ).forEach { (frac, color) ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MixColors.Cream.copy(alpha = 0.2f))
+                    ) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .fillMaxHeight(frac.coerceIn(0.04f, 1f))
+                                .background(color)
+                        )
+                    }
+                }
+            }
+        }
+        RetroStripes()
     }
 }
 
@@ -117,11 +225,8 @@ fun MemoryPill(memory: Memory, onClick: () -> Unit) {
 fun MemoryPills(vm: MixViewModel, memories: List<Memory>, onPlay: () -> Unit) {
     LaunchedEffect(Unit) { vm.rebuildMemories() }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Text(
-            greeting(vm.prefs.userName),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 10.dp)
-        )
+        GreetingCard(vm)
+        Spacer(Modifier.height(12.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

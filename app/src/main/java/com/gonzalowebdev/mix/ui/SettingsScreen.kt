@@ -179,7 +179,7 @@ private fun SettingsHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        color = MixColors.Pink,
+        color = MixColors.Yellow,
         modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp)
     )
 }

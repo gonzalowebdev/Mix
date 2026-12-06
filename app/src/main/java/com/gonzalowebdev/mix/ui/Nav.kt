@@ -203,7 +203,7 @@ private fun goTab(nav: androidx.navigation.NavController, route: String) {
 
 @Composable
 private fun FloatingNav(tabs: List<Tab>, current: String?, onSelect: (Tab) -> Unit) {
-    val pink = MixColors.Pink
+    val pink = MixColors.Yellow
     val haptic = LocalHapticFeedback.current
     Box(
         Modifier
@@ -216,8 +216,8 @@ private fun FloatingNav(tabs: List<Tab>, current: String?, onSelect: (Tab) -> Un
         Row(
             Modifier
                 .clip(shape)
-                .background(Color(0xF20A0A0C))
-                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .background(MixColors.Graphite)
+                .border(1.dp, Color(0xFF333333), shape)
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -225,7 +225,7 @@ private fun FloatingNav(tabs: List<Tab>, current: String?, onSelect: (Tab) -> Un
             tabs.forEach { tab ->
                 val selected = tab.route == current
                 val bg by animateColorAsState(
-                    targetValue = if (selected) pink.copy(alpha = 0.16f) else Color.Transparent,
+                    targetValue = if (selected) pink else Color.Transparent,
                     label = "navBg"
                 )
                 Row(
@@ -242,13 +242,13 @@ private fun FloatingNav(tabs: List<Tab>, current: String?, onSelect: (Tab) -> Un
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = tab.label,
-                        tint = if (selected) pink else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (selected) MixColors.Ink else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
                     )
                     AnimatedVisibility(visible = selected) {
                         Text(
-                            text = tab.label,
-                            color = pink,
+                            text = tab.label.uppercase(),
+                            color = MixColors.Ink,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             modifier = Modifier.padding(start = 8.dp)

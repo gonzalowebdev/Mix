@@ -37,6 +37,8 @@ object MixIcons {
             line("M13.6 14.6L16 17L18.4 14.6", width = 2.6f)
         }
     }
+    val Check: ImageVector by lazy { icon("Check") { line("M5 12.5L9.5 17L19 7.5", width = 2.6f) } }
+    val ArrowUpRight: ImageVector by lazy { icon("ArrowUpRight") { line("M7 17L17 7M8 7h9v9", width = 2.4f) } }
     val People: ImageVector by lazy {
         icon("People") {
             line(circle(12f, 8f, 3.6f))

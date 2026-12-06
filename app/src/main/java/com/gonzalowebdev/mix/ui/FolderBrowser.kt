@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,44 +50,90 @@ internal fun Thumb(file: MediaFile, size: Int, modifier: Modifier) {
     AsyncImage(model = request, contentDescription = file.name, contentScale = ContentScale.Crop, modifier = modifier)
 }
 
-/** Todas las carpetas del dispositivo, como en una galería. */
+private class FolderStyle(val bg: Color, val fg: Color, val line: Color, val number: Color)
+
+private fun folderStyle(i: Int): FolderStyle = when (i) {
+    0 -> FolderStyle(MixColors.Red, MixColors.Ink, Color(0x80000000), MixColors.Ink)
+    else -> when ((i - 1) % 5) {
+        0 -> FolderStyle(MixColors.Blue, MixColors.Cream, MixColors.Cream.copy(alpha = 0.5f), MixColors.Cream)
+        1 -> FolderStyle(MixColors.Cream, MixColors.Blue, MixColors.Blue.copy(alpha = 0.6f), MixColors.Blue)
+        2 -> FolderStyle(MixColors.Yellow, MixColors.Ink, Color(0x80000000), MixColors.Ink)
+        3 -> FolderStyle(MixColors.Graphite, MixColors.Cream, Color(0xFF333333), MixColors.Orange)
+        else -> FolderStyle(MixColors.Orange, MixColors.Ink, Color(0x80000000), MixColors.Ink)
+    }
+}
+
+/** Todas las carpetas del dispositivo, en tarjetas de colores; al tocar una se entra a explorarla. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderBrowserScreen(vm: MixViewModel, onOpen: (String) -> Unit) {
     val folders = vm.allFolders
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Carpetas", style = MaterialTheme.typography.headlineSmall) }) }
+        topBar = { TopAppBar(title = { Text("CARPETAS", style = MaterialTheme.typography.headlineSmall) }) }
     ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = LocalNavInset.current + 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            items(folders, key = { it.id }) { f ->
-                Column(Modifier.clickable { onOpen(f.id) }) {
-                    Thumb(
-                        f.sample, 400,
-                        Modifier
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            RetroStripes()
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = LocalNavInset.current + 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(
+                    folders,
+                    key = { _, f -> f.id },
+                    span = { i, _ -> if (i == 0) GridItemSpan(maxLineSpan) else GridItemSpan(1) }
+                ) { i, f ->
+                    val st = folderStyle(i)
+                    val big = i == 0
+                    val tall = ((i - 1) / 2) % 2 == 0
+                    BentoCard(
+                        color = st.bg,
+                        lineColor = st.line,
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    )
-                    Text(
-                        f.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 8.dp, start = 2.dp)
-                    )
-                    Text(
-                        "${f.count} archivos",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 2.dp)
-                    )
+                            .height(if (big) 230.dp else if (tall) 190.dp else 150.dp)
+                            .clickable { onOpen(f.id) }
+                    ) {
+                        Thumb(
+                            f.sample, 200,
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(16.dp)
+                                .size(if (big) 64.dp else 46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                        Column(
+                            Modifier.fillMaxSize().padding(16.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                f.name.uppercase(),
+                                fontFamily = MixFonts.Card,
+                                fontSize = if (big) 14.sp else 11.sp,
+                                color = st.fg,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(if (big) 0.7f else 0.62f)
+                            )
+                            Column {
+                                Text(
+                                    "CARPETA %02d".format(i + 1),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = st.fg
+                                )
+                                Text(
+                                    f.count.toString(),
+                                    fontFamily = MixFonts.Display,
+                                    fontSize = if (big) 84.sp else if (tall) 50.sp else 38.sp,
+                                    letterSpacing = (-3).sp,
+                                    color = st.number,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -297,7 +297,7 @@ private fun BoardHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        color = MixColors.Pink,
+        color = MixColors.Yellow,
         modifier = Modifier.padding(top = 8.dp)
     )
 }
@@ -327,7 +327,7 @@ private fun BoardCard(
                 Icon(
                     MixIcons.AutoAwesome,
                     contentDescription = "Lista inteligente",
-                    tint = MixColors.Pink,
+                    tint = MixColors.Yellow,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(8.dp)

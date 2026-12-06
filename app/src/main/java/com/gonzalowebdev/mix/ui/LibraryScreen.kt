@@ -1,6 +1,9 @@
 package com.gonzalowebdev.mix.ui
 
 import android.Manifest
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+import androidx.compose.material3.FilterChipDefaults
 import android.view.LayoutInflater
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -231,7 +234,15 @@ fun LibraryScreen(
         topBar = {
             if (selecting) {
                 TopAppBar(
-                    title = { Text("${vm.selectedFiles.size} seleccionados") },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(26.dp)),
+                    colors = selectionBarColors(),
+                    title = {
+                        Text(
+                            "${vm.selectedFiles.size} SELECC.",
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = { vm.clearSelection() }) {
                             Icon(MixIcons.Close, contentDescription = "Cancelar selección")
@@ -329,15 +340,18 @@ fun LibraryScreen(
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    MixIcons.Logo,
-                                    contentDescription = null,
-                                    tint = MixColors.Pink,
-                                    modifier = Modifier.size(30.dp)
-                                )
+                                Box(
+                                    Modifier
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(MixColors.Red),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("M", fontFamily = MixFonts.Display, fontSize = 17.sp, color = MixColors.Cream)
+                                }
                                 Text(
-                                    "mix",
-                                    style = MaterialTheme.typography.titleLarge,
+                                    "MIX",
+                                    style = MaterialTheme.typography.headlineSmall,
                                     modifier = Modifier.padding(start = 8.dp)
                                 )
                             }
@@ -434,10 +448,10 @@ fun LibraryScreen(
             } else {
                 FilterBar(vm, onFolders)
                 Text(
-                    text = "${vm.visible.size} archivos",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "${"%,d".format(Locale("es", "AR"), vm.visible.size)} ARCHIVOS",
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                 )
                 Box(Modifier.fillMaxSize()) {
                     when {
@@ -568,6 +582,26 @@ private fun PermissionPrompt(onGrant: () -> Unit, onSettings: () -> Unit) {
 }
 
 @Composable
+private fun chipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = Color.Transparent,
+    labelColor = Color(0xFFBBBBBB),
+    iconColor = Color(0xFFBBBBBB),
+    selectedContainerColor = MixColors.Cream,
+    selectedLabelColor = MixColors.Ink,
+    selectedLeadingIconColor = MixColors.Ink
+)
+
+@Composable
+private fun chipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = Color(0xFF3A3A3A),
+    selectedBorderColor = Color.Transparent,
+    borderWidth = 1.5.dp,
+    selectedBorderWidth = 0.dp
+)
+
+@Composable
 private fun FilterBar(vm: MixViewModel, onFolders: () -> Unit) {
     var folderMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
@@ -579,9 +613,12 @@ private fun FilterBar(vm: MixViewModel, onFolders: () -> Unit) {
         item {
             FilterChip(
                 selected = !vm.useAllFolders,
+                colors = chipColors(),
+                shape = CircleShape,
+                border = chipBorder(!vm.useAllFolders),
                 onClick = onFolders,
                 label = {
-                    Text(if (vm.useAllFolders) "Carpetas" else "Carpetas (${vm.selectedFolders.size})")
+                    Text((if (vm.useAllFolders) "Carpetas" else "Carpetas (${vm.selectedFolders.size})").uppercase())
                 },
                 leadingIcon = { Icon(MixIcons.Folder, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
@@ -589,29 +626,41 @@ private fun FilterBar(vm: MixViewModel, onFolders: () -> Unit) {
         item {
             FilterChip(
                 selected = vm.typeFilter == TypeFilter.ALL,
+                colors = chipColors(),
+                shape = CircleShape,
+                border = chipBorder(vm.typeFilter == TypeFilter.ALL),
                 onClick = { vm.typeFilter = TypeFilter.ALL },
-                label = { Text("Todo") }
+                label = { Text("TODO") }
             )
         }
         item {
             FilterChip(
                 selected = vm.typeFilter == TypeFilter.IMAGES,
+                colors = chipColors(),
+                shape = CircleShape,
+                border = chipBorder(vm.typeFilter == TypeFilter.IMAGES),
                 onClick = { vm.typeFilter = TypeFilter.IMAGES },
-                label = { Text("Imágenes") }
+                label = { Text("IMÁGENES") }
             )
         }
         item {
             FilterChip(
                 selected = vm.typeFilter == TypeFilter.VIDEOS,
+                colors = chipColors(),
+                shape = CircleShape,
+                border = chipBorder(vm.typeFilter == TypeFilter.VIDEOS),
                 onClick = { vm.typeFilter = TypeFilter.VIDEOS },
-                label = { Text("Videos") }
+                label = { Text("VIDEOS") }
             )
         }
         item {
             FilterChip(
                 selected = vm.favoritesOnly,
+                colors = chipColors(),
+                shape = CircleShape,
+                border = chipBorder(vm.favoritesOnly),
                 onClick = { vm.favoritesOnly = !vm.favoritesOnly },
-                label = { Text("Favoritos") },
+                label = { Text("FAVORITOS") },
                 leadingIcon = { Icon(MixIcons.Favorite, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
         }
@@ -619,8 +668,11 @@ private fun FilterBar(vm: MixViewModel, onFolders: () -> Unit) {
             Box {
                 FilterChip(
                     selected = vm.folderFilter != null,
+                    colors = chipColors(),
+                    shape = CircleShape,
+                    border = chipBorder(vm.folderFilter != null),
                     onClick = { folderMenu = true },
-                    label = { Text(vm.folderFilter ?: "Carpeta", maxLines = 1) },
+                    label = { Text((vm.folderFilter ?: "Carpeta").uppercase(), maxLines = 1) },
                     leadingIcon = { Icon(MixIcons.Folder, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
                 DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
@@ -652,8 +704,11 @@ private fun FilterBar(vm: MixViewModel, onFolders: () -> Unit) {
                 }
                 FilterChip(
                     selected = false,
+                    colors = chipColors(),
+                    shape = CircleShape,
+                    border = chipBorder(false),
                     onClick = { sortMenu = true },
-                    label = { Text(vm.sortField.label + arrow) },
+                    label = { Text((vm.sortField.label + arrow).uppercase()) },
                     leadingIcon = { Icon(MixIcons.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -926,7 +981,7 @@ private fun SearchSuggestions(vm: MixViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (vm.recentSearches.isNotEmpty()) {
-            Text("Recientes", style = MaterialTheme.typography.titleSmall, color = MixColors.Pink)
+            Text("Recientes", style = MaterialTheme.typography.titleSmall, color = MixColors.Yellow)
             vm.recentSearches.forEach { q ->
                 Row(
                     Modifier
@@ -944,7 +999,7 @@ private fun SearchSuggestions(vm: MixViewModel) {
             }
         }
         if (vm.folderSuggestions.isNotEmpty()) {
-            Text("Carpetas", style = MaterialTheme.typography.titleSmall, color = MixColors.Pink, modifier = Modifier.padding(top = 8.dp))
+            Text("Carpetas", style = MaterialTheme.typography.titleSmall, color = MixColors.Yellow, modifier = Modifier.padding(top = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 vm.folderSuggestions.forEach { f ->
                     AssistChip(onClick = { vm.query = f }, label = { Text(f) })
@@ -988,7 +1043,7 @@ private fun MediaCell(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .semantics(mergeDescendants = true) {
                 contentDescription = (if (file.isVideo) "Video " else "Imagen ") + file.name
@@ -1016,17 +1071,18 @@ private fun MediaCell(
                 modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }
             )
         }
+        Box(Modifier.fillMaxSize().border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(20.dp)))
         if (file.isVideo) {
             Row(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(6.dp)
-                    .background(Color(0x99000000), RoundedCornerShape(6.dp))
+                    .padding(8.dp)
+                    .background(Color.Black, RoundedCornerShape(8.dp))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(MixIcons.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                Text(formatDuration(file.durationMs), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Icon(MixIcons.PlayArrow, contentDescription = null, tint = MixColors.Yellow, modifier = Modifier.size(14.dp))
+                Text(formatDuration(file.durationMs), color = MixColors.Yellow, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (favorite) {
