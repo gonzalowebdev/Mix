@@ -1,24 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- anillo rojo -->
+    <path
+        android:fillColor="#D0503F"
+        android:pathData="M22,54 a32,32 0 1,0 64,0 a32,32 0 1,0 -64,0 z" />
+    <!-- núcleo oscuro -->
+    <path
+        android:fillColor="#0F0907"
+        android:pathData="M29,54 a25,25 0 1,0 50,0 a25,25 0 1,0 -50,0 z" />
+    <!-- la "m", centrada por su contorno -->
     <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.85"
-        android:scaleY="0.85">
+        android:translateX="54"
+        android:translateY="54"
+        android:scaleX="0.21"
+        android:scaleY="0.21">
         <path
-            android:pathData="M28,72 L28,36 L44,52 Q50,58 56,52 L72,36 L72,72"
-            android:strokeColor="#FF4F8B"
-            android:strokeWidth="9.5"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M63,63 L72,72 L81,63"
-            android:strokeColor="#FF4F8B"
-            android:strokeWidth="9.5"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
+            android:fillColor="#F4ECD6"
+            android:pathData="M47.41 -50Q56.83 -50 62.32 -47.02Q67.82 -44.03 70.49 -38.78Q73.16 -33.52 74.02 -26.61Q74.88 -19.7 75.04 -11.85V49.84L31.24 50V-8.24Q31.24 -8.71 30.69 -10.6Q30.14 -12.48 27 -12.48Q23.86 -12.48 23.31 -10.6Q22.76 -8.71 22.76 -8.24V49.84L-19 50V-8.24Q-19 -8.71 -19.54 -10.6Q-20.09 -12.48 -23.23 -12.48Q-26.37 -12.48 -26.92 -10.6Q-27.47 -8.71 -27.47 -8.24V49.84H-73.94V-13.27Q-73.94 -18.29 -73.86 -27.86Q-73.78 -37.44 -75.04 -47.49H-35.16Q-33.28 -37.6 -33.28 -27.08H-31.87Q-31.87 -33.2 -29.43 -38.38Q-27 -43.56 -21.51 -46.78Q-16.01 -50 -6.91 -50Q3.3 -50 8.95 -47.1Q14.6 -44.19 17.19 -39.01Q19.78 -33.83 20.41 -27.08H21.82Q21.82 -33.2 24.25 -38.38Q26.69 -43.56 32.34 -46.78Q37.99 -50 47.41 -50Z" />
     </group>
 </vector>

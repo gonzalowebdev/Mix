@@ -105,6 +105,19 @@ fun MemoryPill(memory: Memory, onClick: () -> Unit) {
     val st = styleFor(memory)
     val round = memory.kind == MemoryKind.DAILY
     val shape = if (round) CircleShape else RoundedCornerShape(50)
+    if (round) {
+        // El mix del día lleva el ícono de Mix
+        Box(
+            Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+        ) { MixMarkBadge(46.dp) }
+        return
+    }
     Row(
         Modifier
             .graphicsLayer {

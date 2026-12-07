@@ -340,20 +340,7 @@ fun LibraryScreen(
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier
-                                        .size(30.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(MixColors.Red),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("M", fontFamily = MixFonts.Display, fontSize = 17.sp, color = MixColors.Cream)
-                                }
-                                Text(
-                                    "MIX",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    modifier = Modifier.padding(start = 8.dp)
-                                )
+                                MixPillLogo(height = 34.dp)
                             }
                         }
                     },
