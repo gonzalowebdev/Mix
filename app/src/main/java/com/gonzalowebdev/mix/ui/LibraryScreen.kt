@@ -1,6 +1,8 @@
 package com.gonzalowebdev.mix.ui
 
 import android.Manifest
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import androidx.compose.material3.FilterChipDefaults
@@ -229,7 +231,12 @@ fun LibraryScreen(
         }
     }
 
+    // La barra de arriba se esconde al bajar y vuelve al subir (los filtros quedan fijos)
+    val barScroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    LaunchedEffect(searching, selecting, vm.scrollTopTick) { barScroll.state.heightOffset = 0f }
+
     Scaffold(
+        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (selecting) {
@@ -319,6 +326,11 @@ fun LibraryScreen(
                 )
             } else {
                 TopAppBar(
+                    scrollBehavior = barScroll,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Black,
+                        scrolledContainerColor = Color.Black
+                    ),
                     title = {
                         if (searching) {
                             TextField(
@@ -437,7 +449,7 @@ fun LibraryScreen(
                 Box(Modifier.fillMaxSize()) {
                     when {
                         searching && vm.query.isBlank() -> SearchSuggestions(vm)
-                        vm.loading && vm.allMedia.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                        vm.loading && vm.allMedia.isEmpty() -> DelayedSkeleton { FeedSkeleton() }
                         vm.visible.isEmpty() -> Text(
                             text = when {
                                 vm.allMedia.isEmpty() -> "No se encontraron imágenes ni videos"

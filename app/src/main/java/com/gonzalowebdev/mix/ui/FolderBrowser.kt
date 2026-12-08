@@ -74,6 +74,10 @@ fun FolderBrowserScreen(vm: MixViewModel, onOpen: (String) -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             RetroStripes()
+            if (folders.isEmpty() && vm.loading) {
+                DelayedSkeleton { CardsSkeleton(columns = 2, cardHeight = 170.dp, rows = 4) }
+                return@Column
+            }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),

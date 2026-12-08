@@ -592,7 +592,7 @@ class MixViewModel(app: Application) : AndroidViewModel(app) {
                     updateStatus = "Hay una versión nueva: ${r.info.tag}"
                 }
                 UpdateResult.UpToDate -> if (manual) updateStatus = "Ya tenés la última versión"
-                UpdateResult.Error -> if (manual) updateStatus = "No se pudo consultar. Revisá tu conexión"
+                is UpdateResult.Error -> if (manual) updateStatus = "No se pudo consultar (${r.detail})"
             }
             prefs.lastUpdateCheck = System.currentTimeMillis()
             checkingUpdate = false
